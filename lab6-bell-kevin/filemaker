@@ -1,0 +1,78 @@
+#!/usr/bin/python3
+# Kevin Bell
+# Lab 6 - Filemaker
+# CS 3030 - Scripting Languages
+
+import sys
+import random
+import shlex
+
+def print_usage_and_exit():
+    print("Usage: ./filemaker INPUTCOMMANDFILE OUTPUTFILE RECORDCOUNT")
+    sys.exit(1)
+
+def main():
+    if len(sys.argv) != 4:
+        print_usage_and_exit()
+
+    try:
+        input_file = sys.argv[1]
+        output_file = sys.argv[2]
+        record_count = int(sys.argv[3])
+        if record_count <= 0:
+            raise ValueError
+    except ValueError:
+        print("Error: RECORDCOUNT must be a positive integer")
+        print_usage_and_exit()
+
+    random_files = {}
+    random_data = {}
+
+    try:
+        with open(input_file, 'r') as infile:
+            commands = infile.readlines()
+    except IOError:
+        print(f"Error: Could not open input file {input_file}")
+        sys.exit(1)
+
+    try:
+        outfile = open(output_file, 'w')
+    except IOError:
+        print(f"Error: Could not open output file {output_file}")
+        sys.exit(1)
+
+    header_written = False
+
+    for command in commands:
+        parts = shlex.split(command)
+        if parts[0] == "HEADER" and not header_written:
+            outfile.write(parts[1].replace("\\t", "\t").replace("\\n", "\n"))
+            header_written = True
+        elif parts[0] == "WORD":
+            try:
+                with open(parts[2], 'r') as word_file:
+                    random_files[parts[1]] = word_file.readlines()
+            except IOError:
+                print(f"Error: Could not open file {parts[2]}")
+                sys.exit(1)
+
+    for _ in range(record_count):
+        for command in commands:
+            parts = shlex.split(command)
+            if parts[0] == "STRING":
+                outfile.write(parts[1].replace("\\t", "\t").replace("\\n", "\n"))
+            elif parts[0] == "WORD":
+                word = random.choice(random_files[parts[1]]).strip()
+                random_data[parts[1]] = word
+                outfile.write(word)
+            elif parts[0] == "INTEGER":
+                num = random.randint(int(parts[2]), int(parts[3]))
+                random_data[parts[1]] = str(num)
+                outfile.write(str(num))
+            elif parts[0] == "REFER":
+                outfile.write(random_data[parts[1]])
+
+    outfile.close()
+
+if __name__ == "__main__":
+    main()
